@@ -1,0 +1,92 @@
+name: Build IPAs
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Xcode build configuration for Stardive
+        required: true
+        default: Release
+        type: choice
+        options:
+          - Release
+          - Debug
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode and install XcodeGen
+        shell: bash
+        run: |
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+
+      - name: Build unsigned iCTRL IPAs
+        shell: bash
+        run: |
+          cd vendor/iCTRL
+          make ipa UNSIGNED=1
+
+      - name: Build unsigned Stardive IPA
+        shell: bash
+        run: |
+          CONFIG="${{ inputs.configuration || 'Release' }}"
+          xcodegen generate
+          xcodebuild \
+            -project Stardive.xcodeproj \
+            -scheme Stardive \
+            -configuration "$CONFIG" \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ARCHS=arm64 \
+            build
+
+          APP="build/Build/Products/${CONFIG}-iphoneos/Stardive.app"
+          test -d "$APP"
+
+          mkdir -p dist/stage/Payload
+          cp -R "$APP" dist/stage/Payload/
+          STAGE_APP="dist/stage/Payload/Stardive.app"
+
+          find "$STAGE_APP" -name 'embedded.mobileprovision' -delete
+          find "$STAGE_APP" -name '*.dSYM' -exec rm -rf {} + 2>/dev/null || true
+
+          while IFS= read -r f; do
+            codesign --force --timestamp=none --sign - "$f"
+          done < <(find "$STAGE_APP" -name '*.dylib' -not -path '*.framework/*' | awk '{ print length, $0 }' | sort -rn | cut -d' ' -f2-)
+
+          while IFS= read -r f; do
+            codesign --force --timestamp=none --sign - "$f"
+          done < <(find "$STAGE_APP" -name '*.framework' -type d | awk '{ print length, $0 }' | sort -rn | cut -d' ' -f2-)
+
+          for plugin in "$STAGE_APP"/PlugIns/*; do
+            [ -d "$plugin" ] && codesign --force --timestamp=none --sign - "$plugin"
+          done
+
+          codesign --force --timestamp=none --sign - "$STAGE_APP"
+          codesign --verify --deep --strict "$STAGE_APP"
+
+          (cd dist/stage && zip -qry ../Stardive.ipa Payload)
+          rm -rf dist/stage
+
+          cp vendor/iCTRL/release/iCTRLUITests-Runner.ipa dist/
+          cp vendor/iCTRL/release/iCTRL.ipa dist/
+          ls -lh dist/
+
+      - name: Upload IPA artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stardive-ipas
+          path: dist/*.ipa
+          if-no-files-found: error
