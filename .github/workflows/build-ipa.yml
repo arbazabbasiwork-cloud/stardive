@@ -17,14 +17,17 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Xcode and install XcodeGen
+      - name: Select newest Xcode and install XcodeGen
         shell: bash
         run: |
+          if [ -d /Applications/Xcode_26.3.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           command -v xcodegen >/dev/null || brew install xcodegen
