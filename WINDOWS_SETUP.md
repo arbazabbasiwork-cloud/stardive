@@ -2,7 +2,7 @@
 
 This fork copy adds two things so you can build and run Stardive from a Windows PC without owning a Mac:
 
-1. **[.github/workflows/build-ipa.yml](.github/workflows/build-ipa.yml)** — Builds unsigned `.ipa` packages (`Stardive.ipa`, `iCTRLUITests-Runner.ipa`, and `iCTRL.ipa`) on GitHub's `xcode-27` cloud Mac runner.
+1. **[.github/workflows/build-ipa.yml](.github/workflows/build-ipa.yml)** — Builds unsigned `.ipa` packages (`Stardive.ipa`, `iCTRLUITests-Runner.ipa`, and `iCTRL.ipa`) on GitHub's `macos-26` cloud Mac runner.
 2. **In-app API key settings in [App/ContentView.swift](App/ContentView.swift)** — Adds an **API Keys** button in the app so you can enter your OpenRouter (and optional Soniox) keys directly on the iPhone instead of pushing them over USB.
 
 ---

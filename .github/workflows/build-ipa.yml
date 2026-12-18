@@ -17,7 +17,7 @@ on:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,6 +26,7 @@ jobs:
         shell: bash
         run: |
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
           command -v xcodegen >/dev/null || brew install xcodegen
 
       - name: Build unsigned iCTRL IPAs
@@ -38,6 +39,11 @@ jobs:
         shell: bash
         run: |
           CONFIG="${{ inputs.configuration || 'Release' }}"
+          SDK_VER="$(xcrun --sdk iphoneos --show-sdk-version)"
+          SDK_MAJOR="${SDK_VER%%.*}"
+          if [ "$SDK_MAJOR" -lt 27 ]; then
+            sed -i '' "s/iOS: \"27.0\"/iOS: \"${SDK_MAJOR}.0\"/" project.yml
+          fi
           xcodegen generate
           xcodebuild \
             -project Stardive.xcodeproj \
