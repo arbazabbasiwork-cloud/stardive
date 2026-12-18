@@ -30,11 +30,27 @@ jobs:
           fi
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-          command -v xcodegen >/dev/null || brew install xcodegen
+          if ! command -v xcodegen >/dev/null; then
+            if curl -fSL https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o /tmp/xcodegen.zip \
+               && unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen; then
+              XCG_BIN="$(find /tmp/xcodegen -type f -name xcodegen | head -1)"
+              if [ -n "$XCG_BIN" ]; then
+                chmod +x "$XCG_BIN"
+                sudo cp "$XCG_BIN" /usr/local/bin/xcodegen
+                XCG_DIR="$(dirname "$(dirname "$XCG_BIN")")"
+                if [ -d "$XCG_DIR/share/xcodegen" ]; then
+                  sudo mkdir -p /usr/local/share
+                  sudo cp -R "$XCG_DIR/share/xcodegen" /usr/local/share/
+                fi
+              fi
+            fi
+            xcodegen --version || brew install xcodegen
+          fi
 
       - name: Build unsigned iCTRL IPAs
         shell: bash
         run: |
+          chmod +x tools/*.sh vendor/iCTRL/Scripts/*.sh vendor/iCTRL/Scripts/*.py vendor/iCTRL/cli/ictrl vendor/iCTRL/cli/ictrl.sh vendor/iCTRL/tools/*.py
           cd vendor/iCTRL
           make ipa UNSIGNED=1
 
@@ -80,7 +96,9 @@ jobs:
           done < <(find "$STAGE_APP" -name '*.framework' -type d | awk '{ print length, $0 }' | sort -rn | cut -d' ' -f2-)
 
           for plugin in "$STAGE_APP"/PlugIns/*; do
-            [ -d "$plugin" ] && codesign --force --timestamp=none --sign - "$plugin"
+            if [ -d "$plugin" ]; then
+              codesign --force --timestamp=none --sign - "$plugin"
+            fi
           done
 
           codesign --force --timestamp=none --sign - "$STAGE_APP"
