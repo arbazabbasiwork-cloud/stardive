@@ -1,0 +1,20 @@
+name: Probe Runners
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe-ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ubuntu ok"
+
+  probe-macos-15:
+    runs-on: macos-15
+    steps:
+      - run: xcodebuild -version
+
+  probe-macos-15-intel:
+    runs-on: macos-15-intel
+    steps:
+      - run: xcodebuild -version
